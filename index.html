@@ -34,10 +34,45 @@
 .bake-conflict ul { margin-bottom: 0; padding-left: 20px; }
 .bake-timeline { list-style: none; padding: 0; margin: 0; }
 .bake-day { color: var(--gold); font-weight: 700; padding: 12px 0 9px; }
-.bake-event { position: relative; padding: 0 0 9px 22px; }
-.bake-event::before { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--border); }
-.bake-event::after { content: ''; position: absolute; left: 1px; top: 17px; width: 10px; height: 10px; border-radius: 50%; background: var(--phase-color); box-shadow: 0 0 0 3px var(--bg); pointer-events: none; }
-.bake-event time { color: var(--muted); font-size: .79rem; font-variant-numeric: tabular-nums; }
+.bake-event {
+  --bake-time-width: 4.25rem;
+  --bake-axis-width: 25px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--bake-time-width) minmax(0, 1fr);
+  column-gap: var(--bake-axis-width);
+  padding-bottom: 9px;
+}
+.bake-event::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--bake-time-width) + 10px);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--muted);
+  opacity: .5;
+}
+.bake-event::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--bake-time-width) + 5px);
+  top: 17px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--phase-color);
+  box-shadow: 0 0 0 3px var(--bg);
+  pointer-events: none;
+}
+.bake-event time {
+  padding-top: 13px;
+  color: var(--muted);
+  font-size: .79rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .bake-event-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 10px; border: 1px solid var(--border); border-left: 4px solid var(--phase-color); border-radius: 10px; background: var(--surface); cursor: pointer; }
 .bake-event-card small { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 .bake-event-card input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--phase-color); }
@@ -666,7 +701,7 @@ function bigaMinutes(temperature=bigaTemp){let f=(32-temperature)/10;return [960
   if(d.name!=="Pizza Biga (24h)")return d.steps;let m=bigaMinutes(temperature);return d.steps.map((s,i)=>i<4?[s[0],String(Math.round(m[i]*100)/100)+"min",i===1?"":temperature+"°C"]:s)}function bigaPanel(){let m=bigaMinutes(),end=new Date(bigaTarget),start=new Date(end.getTime()-m.reduce((a,b)=>a+b,0)*60000),ready=new Date(start.getTime()+m[0]*60000);let date=x=>isNaN(x.getTime())?"–":x.toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});let duration=x=>{let sec=Math.round(x*60);return Math.floor(sec/3600)+" h "+Math.floor(sec%3600/60)+" min"+(sec%60?" "+sec%60+" s":"")};return `<div class="panel" style="background:#f8f3e9"><label>Aktuelle Raumtemperatur<select class="yeast-select" onchange="bigaTemp=+this.value;render()">${Array.from({length:15},(_,i)=>17+i).map(t=>`<option value="${t}" ${t===bigaTemp?"selected":""}>${t} °C</option>`).join("")}</select></label><label>Wunschtermin/Uhrzeit<input type="datetime-local" value="${esc(bigaTarget)}" onchange="bigaTarget=this.value;render()"></label><p><strong>Startzeit:</strong> ${date(start)}<br><strong>Vorteig fertig:</strong> ${date(ready)}</p><p>Vorteig: ${duration(m[0])}<br>Knetzeit: ${duration(m[1])}<br>Stockgare: ${duration(m[2])}<br>Stückgare: ${duration(m[3])}</p></div>`} function toggle(i,v){v?checks.add(i):checks.delete(i);document.querySelector('#progress').value=checks.size}function startFrom(s){let m=s.match(/^\s*(\d+(?:[.,]\d+)?)\s*(min|h|std)/i);if(!m||/[-–]/.test(s)){customTimer();return}start(+m[1].replace(',','.')*(m[2].toLowerCase()==='min'?1:60))}function customTimer(){let n=Number(prompt('Timer in Minuten','30'));if(n>0)start(n)}function start(n){deadline=Date.now()+n*60000;tick()}function tick(){let el=document.querySelector('#clock');if(!el)return;let s=Math.max(0,Math.ceil((deadline-Date.now())/1000));el.textContent=deadline?(s?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Zeit abgelaufen!'):'Timer bereit'}function createBakePlanner() {
   const key = 'johnBakePlan';
   const minute = 60000;
-  const colors = ['#f1cb69', '#8cd8ae', '#98bdff', '#bc93f3', '#f691ac'];
+  const colors = ['#ff9b27', '#00e6d0', '#ff5fa8', '#b18aff', '#a8e635'];
   const plans = readStoredArray(key) || [];
   const clock = new Intl.DateTimeFormat('de-DE', {hour:'2-digit', minute:'2-digit'});
   const calendar = new Intl.DateTimeFormat('de-DE', {weekday:'long', day:'numeric', month:'long'});
@@ -812,9 +847,9 @@ function bigaMinutes(temperature=bigaTemp){let f=(32-temperature)/10;return [960
       const duration = row.range ? row.range.map(durationText).filter((value,i,all) => i === 0 || value !== all[0]).join(' bis ')
         : 'Dauer offen';
       return heading + `<li class="bake-event${row.checked ? ' done' : ''}${row === next ? ' next' : ''}" style="--phase-color:${colors[row.group % colors.length]}">
+        <time>${esc(timeRange(row.earliest,row.latest))}</time>
         <label class="bake-event-card">
           <span>
-            <time>${esc(timeRange(row.earliest,row.latest))}</time>
             <strong class="bake-recipe-name">${esc(recipe.name)}</strong>
             <span class="bake-event-step">${esc(row.name)}</span>
             <small>${esc(duration)}${row.note ? ` · ${esc(row.note.trim())}` : ''}</small>
