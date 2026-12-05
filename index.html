@@ -638,6 +638,14 @@ function shoppingIngredient({name, value, note}, factor) {
     const [numerator, denominator] = value.split('/').map(Number);
     value = numerator / denominator * factor;
   }
+  if (name === 'Eier' || (name === 'Eigelb' && unit === 'Stück')) {
+    return {
+      name: 'Eier Größe M',
+      unit: 'Stück',
+      value: name === 'Eier' && unit === 'g' && typeof value === 'number' ? value / 50 : value,
+      note: name === 'Eigelb' ? 'Davon wird nur das Eigelb verwendet.' : unit === 'g' ? '' : note
+    };
+  }
   return {name, unit, value, note};
 }
 
