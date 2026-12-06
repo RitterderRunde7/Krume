@@ -539,7 +539,47 @@ function saveRecipeButton() {
 
 const saveRecipeHint = '<p class="save-hint muted" id="saveHint">Speichert deine aktuellen Mengen und Einstellungen.</p><span id="saveFeedback" class="save-feedback" role="status"></span>';
 
-function home(){idx=-1;navUI();if(mode==='Merkliste'){renderSavedRecipes();return}if(mode==='Einkaufsliste'){renderShoppingList();return}if(mode==='Backplan'){renderBakePlan();return}app.innerHTML=`<input class="home-search" placeholder="Rezept suchen …" value="${esc(q)}" oninput="q=this.value;tiles()"><nav>${['Alle','Pizza','Brot & Brötchen','Kuchen','Süßes','Küche','Wissen'].map(c=>`<button class="${cat===c?'active':''}" onclick="cat='${c}';home()">${ico(c==='Brot & Brötchen'?'Brot':c)}${c==='Brot & Brötchen'?'Brot':c}</button>`).join('')}</nav><div class="grid" id="tiles"></div><div class="version">Version 3.5</div>`;tiles()}function recipeTilesInOrder() {
+let screenWakeLock = null;
+let screenWakeLockPending = false;
+
+function shouldKeepScreenAwake() {
+  return document.visibilityState === 'visible' &&
+    (idx >= 0 || mode === 'Merkliste' || mode === 'Backplan');
+}
+
+async function syncScreenWakeLock() {
+  const wakeLock = globalThis.navigator?.wakeLock;
+  if (!wakeLock) return;
+
+  if (!shouldKeepScreenAwake()) {
+    const currentLock = screenWakeLock;
+    screenWakeLock = null;
+    await currentLock?.release().catch(() => {});
+    return;
+  }
+  if (screenWakeLockPending || (screenWakeLock && !screenWakeLock.released)) return;
+
+  screenWakeLockPending = true;
+  try {
+    const acquiredLock = await wakeLock.request('screen');
+    if (shouldKeepScreenAwake()) {
+      screenWakeLock = acquiredLock;
+      acquiredLock.addEventListener('release', () => {
+        if (screenWakeLock === acquiredLock) screenWakeLock = null;
+      }, {once: true});
+    } else {
+      acquiredLock.release().catch(() => {});
+    }
+  } catch {
+    // The browser or operating system may deny a wake lock.
+  } finally {
+    screenWakeLockPending = false;
+  }
+}
+
+document.addEventListener('visibilitychange', syncScreenWakeLock);
+
+function home(){idx=-1;syncScreenWakeLock();navUI();if(mode==='Merkliste'){renderSavedRecipes();return}if(mode==='Einkaufsliste'){renderShoppingList();return}if(mode==='Backplan'){renderBakePlan();return}app.innerHTML=`<input class="home-search" placeholder="Rezept suchen …" value="${esc(q)}" oninput="q=this.value;tiles()"><nav>${['Alle','Pizza','Brot & Brötchen','Kuchen','Süßes','Küche','Wissen'].map(c=>`<button class="${cat===c?'active':''}" onclick="cat='${c}';home()">${ico(c==='Brot & Brötchen'?'Brot':c)}${c==='Brot & Brötchen'?'Brot':c}</button>`).join('')}</nav><div class="grid" id="tiles"></div><div class="version">Version 3.5</div>`;tiles()}function recipeTilesInOrder() {
   const tiles = data.map((d, i) => ({d, i}));
   const firstCake = tiles.findIndex(({d}) => d.cat === 'Kuchen');
   const marbleCake = tiles.findIndex(({d}) => d.name === 'Marmorkuchen mit Schokoglasur');
@@ -570,7 +610,7 @@ function openRecipe(i, settings) {
   ({qty, weight, yeast, hydration, oilChoice, bigaTemp, bigaTarget, chocolate, filling, saladDressing} =
     settings || defaultRecipeSettings(data[i]));
   cakePan = settings?.cakePan === 'metal' ? 'metal' : 'glass';
-  checks=new Set();render();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0))}function recipeStepMarkup(recipe) {
+  checks=new Set();render();syncScreenWakeLock();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0))}function recipeStepMarkup(recipe) {
   return recipeSteps(recipe,bigaTemp,weight,cakePan).map(([name,duration,note],i) => {
     const min = recipe.bakeTimes && duration.match(/^(\d+)-\d+(min|h)$/);
     const timer = min ? min[1]+min[2] : duration;
