@@ -480,6 +480,7 @@ function setCakeWeight(value) {
 
 let cat='Alle',q='',idx=-1,qty=1,weight=1,bigaTemp=22,bigaTarget='',yeast='fresh',hydration='Original Rezept',oilChoice='Original Rezept',checks=new Set(),deadline=0,interval;const app=document.querySelector('#app');const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});const art=c=>({'Pizza':'🍕','Brot & Brötchen':'🥖','Süßes':'🧁','Küche':'🍜','Wissen':'📖'}[c]);const paths={Alle:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',Pizza:'M3 21 8 3Q19 4 21 15Z M8 3Q19 4 21 15 M11 9h.1 M14 14h.1',Brot:'M3 17C0 10 8 5 12 6c5-3 12 2 10 8-1 5-15 7-19 3Z M7 9l3 4m3-6 3 4',Wissen:'M5 4h14v16H5z M8 8h8m-8 4h8',Süßes:'M4 10h16l-3 11H7Z M4 10C1 4 9 2 12 5c4-4 11 0 8 5',Küche:'M3 12h18c0 6-4 9-9 9s-9-3-9-9Z M8 3v5m4-6v6m4-5v5',Einkaufsliste:'M3 9h18l-2 11H5z M7 9l4-6m6 6-4-6M9 12v5m6-5v5',Backplan:'M3 5h18v16H3z M7 2v6m10-6v6M3 10h18',Tipps:'M9 18h6m-5 3h4M8 15C1 7 7 2 12 2s11 5 4 13l-1 3H9Z',Kuchen:'M3 19h18v2H3z M5 19v-8l13-5 1 5v8 M5 15h14 M5 11h14',Merkliste:'M6 3h12v18l-6-4-6 4Z',Rezepte:'M3 10 12 2l9 8v11h-7v-7h-4v7H3Z',Uhr:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M12 6v6l4 2'};function ico(k){return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[k]||paths.Brot)+'"/></svg>'}let mode='Rezepte';function go(m){mode=m;cat=m==='Tipps'?'Wissen':'Alle';q='';home();window.scrollTo(0,0)}function navUI(){document.querySelector('#quick').innerHTML=['Rezepte','Einkaufsliste','Backplan'].map(m=>'<button onclick="go(\''+m+'\')">'+ico(m)+m+'</button>').join('');document.querySelector('#bottomnav').innerHTML=['Rezepte','Einkaufsliste','Backplan','Tipps','Merkliste'].map(m=>'<button class="'+(mode===m?'active':'')+'" onclick="go(\''+m+'\')">'+ico(m)+m+'</button>').join('')}const savedRecipesKey = 'johnSavedRecipes';
 let savedRecipes = readSavedRecipes();
+let openSavedEntry = null;
 
 function readStoredArray(key) {
   try {
@@ -512,8 +513,10 @@ function saveRecipe() {
     name: data[idx].name,
     settings: currentRecipeSettings()
   };
-  const identity = saved => JSON.stringify(data[idx].bakeTimes && !data[idx].loaf && saved.name === entry.name && saved.settings
-    ? {...saved, settings:{...saved.settings,cakePan:saved.settings.cakePan || 'glass'}} : saved);
+  const identity = ({name, settings}) => JSON.stringify({name,
+    settings: data[idx].bakeTimes && !data[idx].loaf && name === entry.name && settings
+      ? {...settings, cakePan: settings.cakePan || 'glass'} : settings
+  });
   if (!savedRecipes.some(saved => identity(saved) === identity(entry))) {
     savedRecipes.unshift(entry);
   }
@@ -570,7 +573,7 @@ function renderSavedRecipes() {
 
 function openSavedRecipe(index) {
   const entry = savedRecipes[index];
-  openRecipe(data.findIndex(recipe => recipe.name === entry.name), entry.settings);
+  openRecipe(data.findIndex(recipe => recipe.name === entry.name), entry.settings, entry);
 }
 
 function removeSavedRecipe(index) {
@@ -653,12 +656,21 @@ function currentRecipeSettings() {
     ...(data[idx].bakeTimes && !data[idx].loaf ? {cakePan} : {})};
 }
 
-function openRecipe(i, settings) {
+function openRecipe(i, settings, savedEntry = null) {
   idx = i;
+  openSavedEntry = savedEntry;
   ({qty, weight, yeast, hydration, oilChoice, bigaTemp, bigaTarget, chocolate, filling, saladDressing} =
     settings || defaultRecipeSettings(data[i]));
   cakePan = settings?.cakePan === 'metal' ? 'metal' : 'glass';
-  checks=new Set();render();syncScreenWakeLock();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0))}function recipeStepMarkup(recipe) {
+  const savedChecks = Array.isArray(savedEntry?.checks) ? savedEntry.checks : [];
+  checks = new Set(savedChecks.filter(step => Number.isInteger(step) && step >= 0 && step < data[i].steps.length));
+  render();
+  syncScreenWakeLock();
+  window.scrollTo(0, 0);
+  requestAnimationFrame(() => window.scrollTo(0, 0));
+}
+
+function recipeStepMarkup(recipe) {
   return recipeSteps(recipe,bigaTemp,weight,cakePan).map(([name,duration,note],i) => {
     const min = recipe.bakeTimes && duration.match(/^(\d+)-\d+(min|h)$/);
     const timer = min ? min[1]+min[2] : duration;
@@ -823,7 +835,24 @@ function bigaMinutes(temperature=bigaTemp){let f=(32-temperature)/10;return [960
       : diameter <= 12 ? 12 : diameter <= 18 ? 18 : 26;
     return d.steps.map(step => step[0] === 'Backen' ? [step[0],cakeBakeTime(d,size,pan),step[2] + ' Richtwert pro Backrunde.'] : step);
   }
-  if(d.name!=="Pizza Biga (24h)")return d.steps;let m=bigaMinutes(temperature);return d.steps.map((s,i)=>i<4?[s[0],String(Math.round(m[i]*100)/100)+"min",i===1?"":temperature+"°C"]:s)}function bigaPanel(){let m=bigaMinutes(),end=new Date(bigaTarget),start=new Date(end.getTime()-m.reduce((a,b)=>a+b,0)*60000),ready=new Date(start.getTime()+m[0]*60000);let date=x=>isNaN(x.getTime())?"–":x.toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});let duration=x=>{let sec=Math.round(x*60);return Math.floor(sec/3600)+" h "+Math.floor(sec%3600/60)+" min"+(sec%60?" "+sec%60+" s":"")};return `<div class="panel" style="background:#f8f3e9"><label>Aktuelle Raumtemperatur<select class="yeast-select" onchange="bigaTemp=+this.value;render()">${Array.from({length:15},(_,i)=>17+i).map(t=>`<option value="${t}" ${t===bigaTemp?"selected":""}>${t} °C</option>`).join("")}</select></label><label>Wunschtermin/Uhrzeit<input type="datetime-local" value="${esc(bigaTarget)}" onchange="bigaTarget=this.value;render()"></label><p><strong>Startzeit:</strong> ${date(start)}<br><strong>Vorteig fertig:</strong> ${date(ready)}</p><p>Vorteig: ${duration(m[0])}<br>Knetzeit: ${duration(m[1])}<br>Stockgare: ${duration(m[2])}<br>Stückgare: ${duration(m[3])}</p></div>`} function toggle(i,v){v?checks.add(i):checks.delete(i);document.querySelector('#progress').value=checks.size}function startFrom(s){let m=s.match(/^\s*(\d+(?:[.,]\d+)?)\s*(min|h|std)/i);if(!m||/[-–]/.test(s)){customTimer();return}start(+m[1].replace(',','.')*(m[2].toLowerCase()==='min'?1:60))}function customTimer(){let n=Number(prompt('Timer in Minuten','30'));if(n>0)start(n)}function start(n){deadline=Date.now()+n*60000;tick()}function tick(){let el=document.querySelector('#clock');if(!el)return;let s=Math.max(0,Math.ceil((deadline-Date.now())/1000));el.textContent=deadline?(s?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Zeit abgelaufen!'):'Timer bereit'}function createBakePlanner() {
+  if(d.name!=="Pizza Biga (24h)")return d.steps;let m=bigaMinutes(temperature);return d.steps.map((s,i)=>i<4?[s[0],String(Math.round(m[i]*100)/100)+"min",i===1?"":temperature+"°C"]:s)}function bigaPanel(){let m=bigaMinutes(),end=new Date(bigaTarget),start=new Date(end.getTime()-m.reduce((a,b)=>a+b,0)*60000),ready=new Date(start.getTime()+m[0]*60000);let date=x=>isNaN(x.getTime())?"–":x.toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});let duration=x=>{let sec=Math.round(x*60);return Math.floor(sec/3600)+" h "+Math.floor(sec%3600/60)+" min"+(sec%60?" "+sec%60+" s":"")};return `<div class="panel" style="background:#f8f3e9"><label>Aktuelle Raumtemperatur<select class="yeast-select" onchange="bigaTemp=+this.value;render()">${Array.from({length:15},(_,i)=>17+i).map(t=>`<option value="${t}" ${t===bigaTemp?"selected":""}>${t} °C</option>`).join("")}</select></label><label>Wunschtermin/Uhrzeit<input type="datetime-local" value="${esc(bigaTarget)}" onchange="bigaTarget=this.value;render()"></label><p><strong>Startzeit:</strong> ${date(start)}<br><strong>Vorteig fertig:</strong> ${date(ready)}</p><p>Vorteig: ${duration(m[0])}<br>Knetzeit: ${duration(m[1])}<br>Stockgare: ${duration(m[2])}<br>Stückgare: ${duration(m[3])}</p></div>`} function toggle(i, done) {
+  const {steps} = data[idx];
+  const wasComplete = checks.size === steps.length;
+  if (done) checks.add(i);
+  else checks.delete(i);
+  document.querySelector('#progress').value = checks.size;
+  if (openSavedEntry) {
+    openSavedEntry.checks = [...checks];
+    persistSavedRecipes();
+  }
+  if (done) {
+    const justCompleted = !wasComplete && checks.size === steps.length;
+    playActionSound(justCompleted ? 'complete' : 'check');
+  } else {
+    playActionSound('undo');
+  }
+}
+function startFrom(s){let m=s.match(/^\s*(\d+(?:[.,]\d+)?)\s*(min|h|std)/i);if(!m||/[-–]/.test(s)){customTimer();return}start(+m[1].replace(',','.')*(m[2].toLowerCase()==='min'?1:60))}function customTimer(){let n=Number(prompt('Timer in Minuten','30'));if(n>0)start(n)}function start(n){deadline=Date.now()+n*60000;tick()}function tick(){let el=document.querySelector('#clock');if(!el)return;let s=Math.max(0,Math.ceil((deadline-Date.now())/1000));el.textContent=deadline?(s?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Zeit abgelaufen!'):'Timer bereit'}function createBakePlanner() {
   const key = 'johnBakePlan';
   const minute = 60000;
   const colors = ['#ff9b27', '#00e6d0', '#ff5fa8', '#b18aff', '#a8e635'];
@@ -1240,7 +1269,7 @@ function playActionSound(action) {
 }
 
 app.addEventListener('change', event => {
-  if (event.target.matches('input[type="checkbox"]:not([data-bake-done])')) {
+  if (event.target.matches('input[type="checkbox"]:not([data-bake-done]):not(#steps input)')) {
     playActionSound(event.target.checked ? 'check' : 'undo');
   }
 });
