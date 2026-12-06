@@ -143,52 +143,7 @@ main#app { padding-bottom: max(100px, calc(var(--bottom-dock-height, 0px) + 16px
 .quantity-options button[aria-current="true"] { background: #513675; }
 .quantity-picker summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .cake-cut { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: 12px; }
-.music-switch {
-  position: absolute;
-  top: 9px;
-  right: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 5px;
-  background: #18141cdd;
-  border: 1px solid #625669;
-  border-radius: 22px;
-  color: #f4edf6;
-}
-.music-switch svg { width: 18px; height: 18px; }
-.music-switch .music-muted { display: none; }
-.music-switch[aria-checked="false"] .music-muted { display: inline; }
-.music-switch[aria-checked="false"] .music-waves { display: none; }
-.music-track {
-  position: relative;
-  width: 38px;
-  height: 20px;
-  border-radius: 999px;
-  background: #77727b;
-}
-.music-track::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #faf8fb;
-  box-shadow: 0 1px 3px #0005;
-}
-.music-switch[aria-checked="true"] .music-track { background: #00be88; }
-.music-switch[aria-checked="true"] .music-track::before { transform: translateX(18px); }
-</style><header><div><svg class="chef-mark" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 30v10h24V30c11-4 9-19-2-19C30 1 18 1 14 11 3 11 1 26 12 30Z"/><path d="M12 34h24M19 23v6m10-6v6"/></svg><small>DEIN PERSÖNLICHES BACKSTUDIO</small><h1>Pizza, Brot &amp; mehr</h1><p class="signature">by John</p><div class="quick" id="quick"></div><button type="button" class="music-switch" id="music-switch" role="switch" aria-label="Hintergrundmusik" aria-checked="true">
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M4 9h4l5-4v14l-5-4H4z"/>
-    <path class="music-waves" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>
-    <path class="music-muted" d="m16 10 5 5m0-5-5 5"/>
-  </svg>
-  <span class="music-track" aria-hidden="true"></span>
-</button></div></header><audio id="background-music" src="audio/unforgotten.m4a" preload="none" loop></audio><main id="app"></main><div id="bottom-dock">
+</style><header><div><svg class="chef-mark" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 30v10h24V30c11-4 9-19-2-19C30 1 18 1 14 11 3 11 1 26 12 30Z"/><path d="M12 34h24M19 23v6m10-6v6"/></svg><small>DEIN PERSÖNLICHES BACKSTUDIO</small><h1>Pizza, Brot &amp; mehr</h1><p class="signature">by John</p><div class="quick" id="quick"></div></div></header><main id="app"></main><div id="bottom-dock">
   <aside id="bake-reminder" aria-label="Nächster Backschritt" hidden>
     <div role="status" aria-atomic="true">
       <small id="bake-reminder-status"></small>
@@ -1254,43 +1209,4 @@ if (globalThis.ResizeObserver) {
     document.documentElement.style.setProperty('--bottom-dock-height', dock.getBoundingClientRect().height + 'px');
   }).observe(dock);
 }
-function initBackgroundMusic() {
-  const preference = 'johnBackgroundMusic';
-  const audio = document.querySelector('#background-music');
-  const toggle = document.querySelector('#music-switch');
-  let enabled = true;
-  try {
-    enabled = localStorage.getItem(preference) !== 'off';
-  } catch {
-    // The preference remains available for the current page.
-  }
-
-  function ensureMusicPlaying(event) {
-    if (!audio.paused || event?.target?.closest?.('#music-switch')) return;
-    audio.play().catch(() => {
-      // Autoplay may need a tap or key press before it is allowed.
-    });
-  }
-
-  function syncMusic() {
-    toggle.setAttribute('aria-checked', String(enabled));
-    audio.muted = !enabled;
-    ensureMusicPlaying();
-  }
-
-  toggle.addEventListener('click', () => {
-    enabled = !enabled;
-    try {
-      localStorage.setItem(preference, enabled ? 'on' : 'off');
-    } catch {
-      // The switch still works for the current page.
-    }
-    syncMusic();
-  });
-  document.addEventListener('click', ensureMusicPlaying);
-  document.addEventListener('keydown', ensureMusicPlaying);
-  syncMusic();
-}
-
-setInterval(tick,500);home();
-initBackgroundMusic();</script></html>
+setInterval(tick,500);home();</script></html>
