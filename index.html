@@ -1265,8 +1265,8 @@ function initBackgroundMusic() {
     // The preference remains available for the current page.
   }
 
-  function playIfEnabled(event) {
-    if (!enabled || !audio.paused || event?.target?.closest?.('#music-switch')) return;
+  function ensureMusicPlaying(event) {
+    if (!audio.paused || event?.target?.closest?.('#music-switch')) return;
     audio.play().catch(() => {
       // Autoplay may need a tap or key press before it is allowed.
     });
@@ -1274,8 +1274,8 @@ function initBackgroundMusic() {
 
   function syncMusic() {
     toggle.setAttribute('aria-checked', String(enabled));
-    if (enabled) playIfEnabled();
-    else audio.pause();
+    audio.muted = !enabled;
+    ensureMusicPlaying();
   }
 
   toggle.addEventListener('click', () => {
@@ -1287,8 +1287,8 @@ function initBackgroundMusic() {
     }
     syncMusic();
   });
-  document.addEventListener('click', playIfEnabled);
-  document.addEventListener('keydown', playIfEnabled);
+  document.addEventListener('click', ensureMusicPlaying);
+  document.addEventListener('keydown', ensureMusicPlaying);
   syncMusic();
 }
 
